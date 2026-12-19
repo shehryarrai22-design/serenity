@@ -1,0 +1,61 @@
+name: Build SerenityOS USB image
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - windows12-usb-test
+    paths:
+      - '.github/workflows/windows12-usb-test.yml'
+      - 'Kernel/**'
+      - 'Userland/**'
+      - 'Base/**'
+      - 'Meta/**'
+      - 'Toolchain/**'
+      - 'CMakeLists.txt'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Check out SerenityOS
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        uses: ./.github/actions/setup
+        with:
+          os: Serenity
+          arch: x86_64
+
+      - name: Build SerenityOS and install its root filesystem
+        run: |
+          set -euxo pipefail
+          cmake -S Meta/CMake/Superbuild -B Build/superbuild-x86_64 -GNinja \
+            -DSERENITY_ARCH=x86_64 \
+            -DSERENITY_TOOLCHAIN=GNU \
+            -DCMAKE_C_COMPILER=gcc-14 \
+            -DCMAKE_CXX_COMPILER=g++-14 \
+            -DENABLE_PCI_IDS_DOWNLOAD=OFF \
+            -DENABLE_USB_IDS_DOWNLOAD=OFF
+          cmake --build Build/superbuild-x86_64
+          ninja -C Build/x86_64 install
+
+      - name: Create bootable x86-64 Limine disk image
+        run: |
+          set -euxo pipefail
+          ninja -C Build/x86_64 limine-image
+          test -s Build/x86_64/limine_disk_image
+          file Build/x86_64/limine_disk_image
+          ls -lh Build/x86_64/limine_disk_image
+
+      - name: Upload bootable image
+        uses: actions/upload-artifact@v4
+        with:
+          name: serenityos-x86_64-limine-usb-image
+          path: Build/x86_64/limine_disk_image
+          if-no-files-found: error
+          retention-days: 14
