@@ -31,6 +31,11 @@ jobs:
           os: Serenity
           arch: x86_64
 
+      - name: Build the SerenityOS cross-toolchain
+        run: Toolchain/BuildGNU.sh --ci
+        env:
+          ARCH: x86_64
+
       - name: Build SerenityOS and install its root filesystem
         run: |
           set -euxo pipefail
